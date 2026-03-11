@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OpenClaw Use Cases — Real Prompts from YouTube, GitHub, X & More</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://unpkg.com/@phosphor-icons/web"></script>
+  <script src="https://cdn.jsdelivr.net/npm/fuse.js@7.0.0"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            dark: '#09090b',
+            card: '#0c0c0e',
+            'card-hover': '#141416',
+            border: '#1a1a1e',
+            'border-hover': '#27272a',
+            accent: '#f97316',
+            'accent-muted': '#ea580c',
+          },
+          fontFamily: {
+            sans: ['Outfit', 'system-ui', 'sans-serif'],
+          },
+        }
+      }
+    }
+  </script>
+  <style>
+    * { font-family: 'Outfit', system-ui, sans-serif; }
+    
+    body { 
+      background-color: #09090b;
+      background-image: 
+        radial-gradient(ellipse 80% 50% at 50% -20%, rgba(249, 115, 22, 0.06), transparent),
+        radial-gradient(ellipse 50% 30% at 100% 100%, rgba(249, 115, 22, 0.04), transparent);
+    }
+    
+    /* Spotlight border effect */
+    .card {
+      position: relative;
+      background: rgba(12, 12, 14, 0.9);
+      backdrop-filter: blur(12px);
+      border: 1px solid #1a1a1e;
+      transition: all 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+      overflow: hidden;
+    }
+    .card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(500px circle at var(--mouse-x, 50%) var(--mouse-y, 50%), rgba(249, 115, 22, 0.08), transparent 40%);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.4s ease;
+    }
+    .card:hover::before { opacity: 1; }
+    .card:hover {
+      border-color: rgba(249, 115, 22, 0.25);
+      transform: translateY(-4px);
+      box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(249, 115, 22, 0.1);
+    }
+    
+    /* Liquid glass inner border */
+    .card::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      padding: 1px;
+      background: linear-gradient(135deg, rgba(255,255,255,0.08) 0%, transparent 50%);
+      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      pointer-events: none;
+    }
+    
+    .icon-circle {
+      background: linear-gradient(135deg, #f97316 0%, #c2410c 100%);
+      box-shadow: 0 4px 20px -4px rgba(249, 115, 22, 0.5);
+    }
+    
+    .filter-active {
+      background: linear-gradient(135deg, #f97316 0%, #ea580c 100%) !important;
+      color: #09090b !important;
+      border-color: transparent !important;
+      font-weight: 600 !important;
+      box-shadow: 0 4px 15px -3px rgba(249, 115, 22, 0.4);
+    }
+    
+    .search-input:focus {
+      box-shadow: 0 0 0 2px rgba(249, 115, 22, 0.15);
+      border-color: rgba(249, 115, 22, 0.3);
+    }
+    
+    .stat-card {
+      background: linear-gradient(135deg, rgba(249, 115, 22, 0.08) 0%, rgba(249, 115, 22, 0.02) 100%);
+      border: 1px solid rgba(249, 115, 22, 0.15);
+    }
+    
+    .text-gradient {
+      background: linear-gradient(135deg, #fff 0%, #a1a1aa 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    
+    .text-gradient-accent {
+      background: linear-gradient(135deg, #f97316 0%, #fb923c 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    
+    .tag {
+      transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .tag:hover {
+      background: rgba(249, 115, 22, 0.1);
+      border-color: rgba(249, 115, 22, 0.3);
+      color: #f97316;
+      transform: translateY(-1px);
+    }
+    
+    /* Staggered cascade animation */
+    .animate-in {
+      animation: cascadeIn 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+      opacity: 0;
+      transform: translateY(20px);
+    }
+    @keyframes cascadeIn {
+      to { opacity: 1; transform: translateY(0); }
+    }
+    
+    /* Counter animation */
+    .counter { transition: all 0.3s ease; }
+    
+    /* Standard 3-column grid */
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1.25rem;
+    }
+    @media (max-width: 1024px) {
+      .card-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 640px) {
+      .card-grid { grid-template-columns: 1fr; }
+    }
+    
+    /* Phosphor icon styling */
+    .ph { font-size: 1rem; }
+    
+    /* Copy button tactile feedback */
+    .copy-btn:active { transform: scale(0.97); }
+    
+    /* Chart container */
+    .chart-container {
+      position: relative;
+      width: 180px;
+      height: 180px;
+    }
+  </style>
+</head>
+<body class="min-h-screen text-white antialiased">
+  
+  <!-- Header -->
+  <header class="border-b border-border/50 sticky top-0 z-50 bg-dark/80 backdrop-blur-xl">
+    <div class="max-w-6xl mx-auto px-6 py-4">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-lg flex items-center justify-center border border-zinc-600">
+            <span class="text-lg">🦞</span>
+          </div>
+          <div class="flex flex-col">
+            <span class="text-lg font-semibold tracking-tight">Open<span class="text-gradient-accent">Claw</span> Use Cases</span>
+            <span class="text-[10px] text-zinc-500">Built by <a href="https://robolabs.so" target="_blank" class="text-zinc-400 hover:text-accent transition-colors">RoboLabs</a> · Learn how at <a href="https://www.skool.com/robonuggets" target="_blank" class="text-zinc-400 hover:text-accent transition-colors">RoboNuggets</a></span>
+          </div>
+        </div>
+        <nav class="flex items-center gap-4">
+          <span id="count" class="text-xs text-zinc-500 font-medium tracking-wide uppercase"></span>
+          <a href="https://github.com/clawdbot/clawdbot" target="_blank" 
+             class="flex items-center gap-2 px-4 py-2 text-sm font-medium text-zinc-400 hover:text-accent transition-colors">
+            <i class="ph ph-github-logo"></i>
+            GitHub
+          </a>
+          <a href="https://skool.com/robonuggets-free" target="_blank" 
+             class="flex items-center gap-2 px-4 py-2 bg-accent/10 hover:bg-accent/20 border border-accent/20 rounded-lg text-sm font-medium text-accent hover:text-accent transition-colors">
+            <i class="ph ph-graduation-cap"></i>
+            Learn AI
+          </a>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hero - Asymmetric Layout -->
+  <section class="max-w-6xl mx-auto px-6 pt-16 pb-12">
+    <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-12">
+      <!-- Left: Text Content -->
+      <div class="lg:max-w-xl">
+        <div class="flex items-center gap-2 mb-5">
+          <div class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></div>
+          <span class="text-xs text-zinc-500 font-medium tracking-wider uppercase">Live Database</span>
+        </div>
+        <h1 class="text-4xl md:text-6xl font-bold tracking-tighter leading-none text-gradient mb-5">
+          <span id="hero-count">150+</span> Use Cases of OpenClaw
+        </h1>
+        <p class="text-zinc-400 text-lg leading-relaxed max-w-lg mb-4">
+          Use cases from dozens of sources building with OpenClaw.
+        </p>
+        <p class="text-zinc-600 text-sm leading-relaxed max-w-lg">
+          Prompts can also be used for Antigravity, Claude Code, Codex, or whatever agentic platform you prefer.
+        </p>
+      </div>
+      
+      <!-- Right: Stats + Pie Chart -->
+      <div class="flex items-center gap-8">
+        <div class="chart-container">
+          <canvas id="categoryChart"></canvas>
+        </div>
+        <div class="flex flex-col gap-3">
+          <div class="stat-card rounded-xl px-5 py-3">
+            <div class="text-3xl font-bold text-accent counter" id="stat-total">0</div>
+            <div class="text-xs text-zinc-500 mt-0.5">Use Cases</div>
+          </div>
+          <div class="stat-card rounded-xl px-5 py-3">
+            <div class="text-3xl font-bold text-accent" id="stat-categories">9</div>
+            <div class="text-xs text-zinc-500 mt-0.5">Categories</div>
+          </div>
+          <div class="stat-card rounded-xl px-5 py-3">
+            <div class="text-3xl font-bold text-accent" id="stat-sources">0</div>
+            <div class="text-xs text-zinc-500 mt-0.5">Sources</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Filters -->
+  <div class="max-w-6xl mx-auto px-6 pb-8">
+    <div class="flex flex-col md:flex-row items-start md:items-center gap-4">
+      <!-- Search -->
+      <div class="relative w-full md:w-72">
+        <input type="text" id="search" placeholder="Search use cases..." 
+               class="search-input w-full px-4 py-2.5 bg-card border border-border rounded-lg text-sm text-white placeholder-zinc-600 focus:outline-none transition-all">
+        <i class="ph ph-magnifying-glass absolute right-3 top-2.5 text-zinc-600"></i>
+      </div>
+      
+      <!-- Category filters -->
+      <div class="flex flex-wrap gap-2" id="filters">
+        <button data-filter="all" class="filter-btn filter-active px-4 py-2 rounded-lg text-xs font-medium border border-border transition-all">
+          All
+        </button>
+        <button data-filter="setup" class="filter-btn px-4 py-2 rounded-lg text-xs font-medium border border-border text-zinc-500 hover:text-zinc-300 hover:border-border-hover transition-all">
+          <i class="ph ph-gear"></i> OpenClaw Setup
+        </button>
+        <button data-filter="development" class="filter-btn px-4 py-2 rounded-lg text-xs font-medium border border-border text-zinc-500 hover:text-zinc-300 hover:border-border-hover transition-all">
+          <i class="ph ph-code"></i> Coding & Development
+        </button>
+        <button data-filter="content" class="filter-btn px-4 py-2 rounded-lg text-xs font-medium border border-border text-zinc-500 hover:text-zinc-300 hover:border-border-hover transition-all">
+          <i class="ph ph-video-camera"></i> Content
+        </button>
+        <button data-filter="marketing" class="filter-btn px-4 py-2 rounded-lg text-xs font-medium border border-border text-zinc-500 hover:text-zinc-300 hover:border-border-hover transition-all">
+          <i class="ph ph-megaphone"></i> Marketing
+        </button>
+        <button data-filter="life-admin" class="filter-btn px-4 py-2 rounded-lg text-xs font-medium border border-border text-zinc-500 hover:text-zinc-300 hover:border-border-hover transition-all">
+          <i class="ph ph-clipboard-text"></i> Life Admin
+        </button>
+        <button data-filter="personal-growth" class="filter-btn px-4 py-2 rounded-lg text-xs font-medium border border-border text-zinc-500 hover:text-zinc-300 hover:border-border-hover transition-all">
+          <i class="ph ph-plant"></i> Self Growth
+        </button>
+        <button data-filter="finance" class="filter-btn px-4 py-2 rounded-lg text-xs font-medium border border-border text-zinc-500 hover:text-zinc-300 hover:border-border-hover transition-all">
+          <i class="ph ph-currency-dollar"></i> Finance
+        </button>
+        <button data-filter="smart-home" class="filter-btn px-4 py-2 rounded-lg text-xs font-medium border border-border text-zinc-500 hover:text-zinc-300 hover:border-border-hover transition-all">
+          <i class="ph ph-house-line"></i> Smart Home
+        </button>
+        <button data-filter="health" class="filter-btn px-4 py-2 rounded-lg text-xs font-medium border border-border text-zinc-500 hover:text-zinc-300 hover:border-border-hover transition-all">
+          <i class="ph ph-heart"></i> Health
+        </button>
+        <button data-filter="monetization" class="filter-btn px-4 py-2 rounded-lg text-xs font-medium border border-border text-zinc-500 hover:text-zinc-300 hover:border-border-hover transition-all">
+          <i class="ph ph-money"></i> Money
+        </button>
+        <button data-filter="e-commerce" class="filter-btn px-4 py-2 rounded-lg text-xs font-medium border border-border text-zinc-500 hover:text-zinc-300 hover:border-border-hover transition-all">
+          <i class="ph ph-storefront"></i> E-Commerce
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cards Grid - Bento Style -->
+  <main class="max-w-6xl mx-auto px-6 pb-20">
+    <!-- Money Category Disclaimer -->
+    <div id="money-disclaimer" class="hidden mb-6 p-4 bg-emerald-500/5 border border-emerald-500/20 rounded-xl">
+      <div class="flex items-start gap-3">
+        <i class="ph ph-info text-emerald-400 text-lg mt-0.5"></i>
+        <div>
+          <p class="text-zinc-300 text-sm leading-relaxed">
+            <span class="font-medium text-emerald-400">Note:</span> OpenClaw is only <span id="openclaw-age" class="font-medium text-white">1 month</span> old as of this dashboard's release. Many of these monetization use cases are experimental or theoretical. They're included to illustrate what builders are exploring — not as guaranteed income strategies.
+          </p>
+        </div>
+      </div>
+    </div>
+    
+    <div id="grid" class="card-grid">
+      <!-- Cards populated by JS -->
+    </div>
+    
+    <!-- Empty state -->
+    <div id="empty" class="hidden text-center py-20">
+      <i class="ph ph-magnifying-glass text-4xl text-zinc-700 mb-4"></i>
+      <p class="text-zinc-600">No use cases found matching your search.</p>
+    </div>
+  </main>
+
+  <!-- Spacer -->
+  <div class="pb-12"></div>
+
+  <script>
+    const categoryConfig = {
+      'setup': { icon: 'ph-gear', label: 'OpenClaw Setup', color: '#71717a' },
+      'development': { icon: 'ph-code', label: 'Coding & Development', color: '#a855f7' },
+      'content': { icon: 'ph-video-camera', label: 'Content', color: '#f97316' },
+      'marketing': { icon: 'ph-megaphone', label: 'Marketing', color: '#ec4899' },
+      'life-admin': { icon: 'ph-clipboard-text', label: 'Life Admin', color: '#3b82f6' },
+      'personal-growth': { icon: 'ph-plant', label: 'Self Growth', color: '#14b8a6' },
+      'finance': { icon: 'ph-currency-dollar', label: 'Finance', color: '#eab308' },
+      'smart-home': { icon: 'ph-house-line', label: 'Smart Home', color: '#06b6d4' },
+      'health': { icon: 'ph-heart', label: 'Health', color: '#ef4444' },
+      'monetization': { icon: 'ph-money', label: 'Money', color: '#22c55e' },
+      'e-commerce': { icon: 'ph-storefront', label: 'E-Commerce', color: '#f472b6' }
+    };
+
+    let data = { useCases: [], categories: {} };
+    let activeFilter = 'all';
+    let searchQuery = '';
+    let chart = null;
+    let fuse = null;
+
+    async function loadData() {
+      const res = await fetch('./data.json');
+      data = await res.json();
+      
+      // Animate counters
+      animateCounter('stat-total', data.useCases.length);
+      document.getElementById('hero-count').textContent = data.useCases.length;
+      
+      // Count unique sources
+      const uniqueSources = new Set(data.useCases.map(uc => uc.source?.url || uc.source?.creator).filter(Boolean));
+      document.getElementById('stat-sources').textContent = uniqueSources.size;
+      
+      // Initialize fuzzy search
+      fuse = new Fuse(data.useCases, {
+        keys: [
+          { name: 'title', weight: 0.4 },
+          { name: 'description', weight: 0.3 },
+          { name: 'tags', weight: 0.2 },
+          { name: 'prompt', weight: 0.1 }
+        ],
+        threshold: 0.4,  // 0 = exact match, 1 = match anything
+        ignoreLocation: true,
+        includeScore: true
+      });
+      
+      // Build pie chart
+      buildChart();
+      
+      render();
+    }
+
+    function animateCounter(id, target) {
+      const el = document.getElementById(id);
+      let current = 0;
+      const duration = 1500;
+      const step = target / (duration / 16);
+      
+      function tick() {
+        current += step;
+        if (current >= target) {
+          el.textContent = target;
+        } else {
+          el.textContent = Math.floor(current);
+          requestAnimationFrame(tick);
+        }
+      }
+      tick();
+    }
+
+    // Store category keys for click handling
+    let chartCategoryKeys = [];
+    
+    function buildChart() {
+      const ctx = document.getElementById('categoryChart').getContext('2d');
+      
+      // Count by category
+      const counts = {};
+      data.useCases.forEach(uc => {
+        counts[uc.category] = (counts[uc.category] || 0) + 1;
+      });
+      
+      // Custom order for pie chart
+      const categoryOrder = [
+        'setup', 'development', 
+        'life-admin', 'personal-growth', 'smart-home', 'health',
+        'content', 'marketing',
+        'finance', 'e-commerce', 'monetization'
+      ];
+      chartCategoryKeys = categoryOrder.filter(k => counts[k]);
+      const labels = chartCategoryKeys.map(k => categoryConfig[k]?.label || k);
+      const values = chartCategoryKeys.map(k => counts[k]);
+      const colors = chartCategoryKeys.map(k => categoryConfig[k]?.color || '#71717a');
+      const total = values.reduce((a, b) => a + b, 0);
+      
+      if (chart) chart.destroy();
+      
+      chart = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels,
+          datasets: [{
+            data: values,
+            backgroundColor: colors,
+            borderColor: '#09090b',
+            borderWidth: 2,
+            hoverOffset: 8
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: true,
+          cutout: '65%',
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: '#18181b',
+              titleColor: '#fff',
+              bodyColor: '#a1a1aa',
+              borderColor: '#27272a',
+              borderWidth: 1,
+              padding: 12,
+              cornerRadius: 8,
+              displayColors: true,
+              callbacks: {
+                label: (ctx) => {
+                  const pct = ((ctx.parsed / total) * 100).toFixed(1);
+                  return ` ${pct}%`;
+                }
+              }
+            }
+          },
+          animation: {
+            animateRotate: true,
+            duration: 1000
+          },
+          onClick: (event, elements) => {
+            if (elements.length > 0) {
+              const index = elements[0].index;
+              const categoryKey = chartCategoryKeys[index];
+              
+              // Update filter buttons
+              document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.classList.remove('filter-active');
+                btn.classList.add('text-zinc-500');
+              });
+              const targetBtn = document.querySelector(`[data-filter="${categoryKey}"]`);
+              if (targetBtn) {
+                targetBtn.classList.add('filter-active');
+                targetBtn.classList.remove('text-zinc-500');
+              }
+              
+              activeFilter = categoryKey;
+              render();
+            }
+          }
+        }
+      });
+      
+      // Add cursor pointer on hover
+      document.getElementById('categoryChart').style.cursor = 'pointer';
+    }
+
+    function getOpenClawAge() {
+      const launchDate = new Date('2026-01-25');
+      const today = new Date();
+      const diffMs = today - launchDate;
+      const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+      const months = Math.floor(diffDays / 30);
+      const weeks = Math.floor(diffDays / 7);
+      
+      if (months >= 1) {
+        return months === 1 ? '1 month' : `${months} months`;
+      } else if (weeks >= 1) {
+        return weeks === 1 ? '1 week' : `${weeks} weeks`;
+      } else {
+        return diffDays === 1 ? '1 day' : `${diffDays} days`;
+      }
+    }
+    
+    function render() {
+      const grid = document.getElementById('grid');
+      const empty = document.getElementById('empty');
+      const count = document.getElementById('count');
+      const disclaimer = document.getElementById('money-disclaimer');
+      
+      // Show/hide money disclaimer
+      if (activeFilter === 'monetization') {
+        disclaimer.classList.remove('hidden');
+        document.getElementById('openclaw-age').textContent = getOpenClawAge();
+      } else {
+        disclaimer.classList.add('hidden');
+      }
+      
+      let filtered = data.useCases;
+      
+      if (activeFilter !== 'all') {
+        filtered = filtered.filter(uc => uc.category === activeFilter);
+      }
+      
+      if (searchQuery && fuse) {
+        // Use fuzzy search
+        const searchResults = fuse.search(searchQuery);
+        const matchedIds = new Set(searchResults.map(r => r.item.id));
+        filtered = filtered.filter(uc => matchedIds.has(uc.id));
+        // Sort by search relevance
+        filtered.sort((a, b) => {
+          const aScore = searchResults.find(r => r.item.id === a.id)?.score || 1;
+          const bScore = searchResults.find(r => r.item.id === b.id)?.score || 1;
+          return aScore - bScore;
+        });
+      }
+      
+      count.textContent = `${filtered.length} result${filtered.length !== 1 ? 's' : ''}`;
+      
+      if (filtered.length === 0) {
+        grid.classList.add('hidden');
+        empty.classList.remove('hidden');
+        return;
+      }
+      
+      grid.classList.remove('hidden');
+      empty.classList.add('hidden');
+      
+      grid.innerHTML = filtered.map((uc, i) => {
+        const videoUrl = uc.source?.url || '';
+        const timestamp = uc.source?.timestamp;
+        const urlWithTimestamp = timestamp ? `${videoUrl}${videoUrl.includes('?') ? '&' : '?'}t=${timestamp}` : videoUrl;
+        const config = categoryConfig[uc.category] || { icon: 'ph-circle', label: uc.category, color: '#71717a' };
+        
+        // Parse **bold** markdown in title
+        const formattedTitle = uc.title.replace(/\*\*(.+?)\*\*/g, '<span class="text-accent">$1</span>');
+        
+        return `
+        <div class="card rounded-2xl p-6 flex flex-col animate-in" 
+             style="animation-delay: ${i * 60}ms; --card-color: ${config.color}"
+             onmousemove="updateCardGlow(event, this)"
+             onmouseleave="resetCardGlow(this)">
+          
+          <!-- Category Badge -->
+          <div class="flex items-center gap-2.5 mb-4">
+            <div class="w-8 h-8 rounded-lg flex items-center justify-center text-white" style="background: ${config.color}20; color: ${config.color}">
+              <i class="ph ${config.icon}"></i>
+            </div>
+            <span class="text-xs text-zinc-500 font-medium">${config.label}</span>
+            ${uc.source?.type === 'youtube' ? '<i class="ph ph-youtube-logo text-zinc-600 ml-auto"></i>' : ''}
+            ${uc.source?.type === 'github' ? '<i class="ph ph-github-logo text-zinc-600 ml-auto"></i>' : ''}
+            ${uc.source?.type === 'x' ? '<i class="ph ph-x-logo text-zinc-600 ml-auto"></i>' : ''}
+          </div>
+          
+          <!-- Title -->
+          <h3 class="text-base font-semibold text-white mb-2 leading-snug">${formattedTitle}</h3>
+          
+          <!-- Description -->
+          <p class="text-zinc-500 text-sm flex-1 mb-4 leading-relaxed line-clamp-3 cursor-pointer hover:text-zinc-400 description-text" onclick="this.classList.toggle('line-clamp-3')" title="Click to expand">${uc.description}</p>
+          
+          <!-- Tags -->
+          <div class="flex flex-wrap gap-1.5 mb-4">
+            ${(() => {
+              // Prioritize verification tags first
+              const verificationTags = uc.tags.filter(t => t === 'documented-results' || t === 'unverified');
+              const otherTags = uc.tags.filter(t => t !== 'documented-results' && t !== 'unverified').slice(0, 4);
+              const displayTags = [...verificationTags, ...otherTags];
+              return displayTags.map(tag => {
+                if (tag === 'documented-results') {
+                  return `<span class="tag px-2.5 py-1 border border-green-500/50 bg-green-500/10 rounded-md text-[11px] text-green-400 font-medium">✓ documented</span>`;
+                } else if (tag === 'unverified') {
+                  return `<span class="tag px-2.5 py-1 border border-red-500/50 bg-red-500/10 rounded-md text-[11px] text-red-400 font-medium">⚠ unverified</span>`;
+                } else {
+                  return `<span class="tag px-2.5 py-1 border border-border rounded-md text-[11px] text-zinc-500 font-medium">${tag}</span>`;
+                }
+              }).join('');
+            })()}
+          </div>
+          
+          <!-- Action Buttons -->
+          <div class="flex gap-2 mt-auto">
+            ${uc.prompt ? `
+              <button onclick="copyPrompt(event, '${uc.id}')" 
+                      class="copy-btn flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-white/5 hover:bg-white/10 border border-border hover:border-accent/30 rounded-xl text-zinc-400 hover:text-accent text-xs font-medium transition-all">
+                <i class="ph ph-copy"></i>
+                <span>Copy Prompt</span>
+              </button>
+            ` : ''}
+            ${videoUrl ? `
+              <a href="https://useclaw.vercel.app/${urlWithTimestamp}" target="_blank" 
+                 class="flex items-center justify-center gap-2 px-4 py-2.5 bg-accent/10 hover:bg-accent/20 border border-accent/20 hover:border-accent/40 rounded-xl text-accent text-xs font-medium transition-all">
+                <i class="ph ph-play-circle"></i>
+                ${timestamp ? `${Math.floor(timestamp/60)}:${String(timestamp%60).padStart(2,'0')}` : 'Source'}
+              </a>
+            ` : ''}
+          </div>
+          
+          <!-- Attribution Footer -->
+          ${uc.source?.creator ? `
+            <div class="pt-4 mt-4 border-t border-border/50 flex items-center gap-2">
+              <div class="w-5 h-5 rounded-full bg-zinc-800 flex items-center justify-center text-[10px] text-zinc-400 font-medium">
+                ${uc.source.creator.charAt(0).toUpperCase()}
+              </div>
+              <span class="text-[11px] text-zinc-600">${uc.source.creator}</span>
+            </div>
+          ` : ''}
+        </div>
+      `}).join('');
+    }
+
+    // Spotlight glow effect
+    function updateCardGlow(e, card) {
+      const rect = card.getBoundingClientRect();
+      card.style.setProperty('--mouse-x', (e.clientX - rect.left) + 'px');
+      card.style.setProperty('--mouse-y', (e.clientY - rect.top) + 'px');
+    }
+    
+    function resetCardGlow(card) {
+      card.style.setProperty('--mouse-x', '50%');
+      card.style.setProperty('--mouse-y', '50%');
+    }
+
+    document.getElementById('search').addEventListener('input', (e) => {
+      searchQuery = e.target.value;
+      render();
+    });
+
+    document.getElementById('filters').addEventListener('click', (e) => {
+      const btn = e.target.closest('.filter-btn');
+      if (btn) {
+        document.querySelectorAll('.filter-btn').forEach(b => {
+          b.classList.remove('filter-active');
+          b.classList.add('text-zinc-500');
+        });
+        btn.classList.add('filter-active');
+        btn.classList.remove('text-zinc-500');
+        activeFilter = btn.dataset.filter;
+        render();
+      }
+    });
+
+    function copyPrompt(e, id) {
+      const useCase = data.useCases.find(uc => uc.id === id);
+      if (!useCase?.prompt) return;
+      
+      navigator.clipboard.writeText(useCase.prompt).then(() => {
+        const btn = e.target.closest('.copy-btn');
+        if (btn) {
+          const originalHTML = btn.innerHTML;
+          btn.classList.add('bg-emerald-500/20', 'border-emerald-500/30');
+          btn.innerHTML = `
+            <i class="ph ph-check-circle text-emerald-400"></i>
+            <span class="text-emerald-400 font-semibold">Copied!</span>
+          `;
+          setTimeout(() => { 
+            btn.innerHTML = originalHTML;
+            btn.classList.remove('bg-emerald-500/20', 'border-emerald-500/30');
+          }, 2500);
+        }
+      });
+    }
+    
+    loadData();
+  </script>
+</body>
+</html>

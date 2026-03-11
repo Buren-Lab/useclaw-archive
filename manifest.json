@@ -1,0 +1,12 @@
+{
+  "timestamp": "2026-03-11T19:02:19Z",
+  "startUrl": "https://useclaw.vercel.app/",
+  "fileCount": 2,
+  "checksums": {
+    "data.json": "462330e76a8c9a62d09c0db8cd36667a82ded462a0bf7ca98604a68f20184926",
+    "index.html": "fd5edf1cbe9ebee9562964fefffa013c7a6ade7329e940f5d288f940f1e5690b"
+  },
+  "tools": {
+    "wget": "GNU Wget 1.25.0 built on linux-gnu."
+  }
+}
